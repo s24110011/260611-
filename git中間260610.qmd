@@ -1,0 +1,213 @@
+---
+title: "修正"
+format: html
+editor: visual
+---
+```{r}
+library(readr)
+library(dplyr)
+library(ggplot2)
+```
+```{r}
+df <- read_csv(
+  "1000w.csv",
+  locale = locale(encoding = "CP932")
+)
+```
+```{r}
+pg <- df %>%
+  filter(grepl("プログラマー", `職種・性`))
+```
+```{r}
+pg2 <- pg %>%
+  select(
+    `職種・性`,
+    `経験年数階級`,
+    `2015年`
+  )
+```
+```{r}
+pg2 <- pg2 %>%
+  mutate(
+    exp_num = case_when(
+      `経験年数階級` == "０年" ~ 0,
+      `経験年数階級` == "１～４年" ~ 2.5,
+      `経験年数階級` == "５～９年" ~ 7,
+      `経験年数階級` == "１０～１４年" ~ 12,
+      `経験年数階級` == "１５年以上" ~ 17,
+      TRUE ~ NA_real_
+    ),
+    salary = as.numeric(`2015年`)
+  )
+```
+```{r}
+pg2_clean <- pg2 %>%
+  filter(
+    !is.na(exp_num),
+    !is.na(salary),
+    salary > 0,
+    !`経験年数階級` %in% c("０年", "経験年数計")
+  )
+```
+```{r}
+summary(pg2_clean)
+
+sum(pg2_clean$salary == 0)
+```
+```{r}
+summary(pg2_clean[, c("exp_num", "salary")])
+```
+```{r}
+cor(
+  pg2_clean$exp_num,
+  pg2_clean$salary
+)
+
+cor.test(
+  pg2_clean$exp_num,
+  pg2_clean$salary
+)
+```
+```{r}
+model <- lm(
+  salary ~ exp_num,
+  data = pg2_clean
+)
+
+summary(model)
+```
+```{r}
+plot(
+  pg2_clean$exp_num,
+  pg2_clean$salary,
+  main = "プログラマーの経験年数と給与",
+  xlab = "経験年数",
+  ylab = "給与",
+  pch = 19,
+  col = rgb(0, 0.4, 1, 0.5),
+  cex = 1.4,
+  xlim = c(2, 18),
+  ylim = c(0, 1200)
+)
+
+abline(model,
+       col = "red",
+       lwd = 3)
+
+grid()
+```
+```{r}
+ sum(pg2_clean$salary == 0)
+```
+```{r}
+table(pg2_clean$exp_num)
+```
+```{r}
+plot(
+  pg2_clean$exp_num,
+  pg2_clean$salary,
+  main = "プログラマーの経験年数と給与",
+  xlab = "経験年数",
+  ylab = "給与",
+  pch = 19,
+  col = rgb(0, 0.4, 1, 0.5),
+  cex = 1.4,
+  xlim = c(2, 18),
+  ylim = c(0, 1200),
+  xaxt = "n"      # 自動のx軸を消す
+)
+
+axis(
+  side = 1,
+  at = c(2.5, 7, 12, 17),
+  labels = c("1～4年", "5～9年", "10～14年", "15年以上")
+)
+
+abline(model, col = "red", lwd = 3)
+
+grid()
+```
+```{r}
+boxplot(
+  salary ~ `経験年数階級`,
+  data = pg2_clean,
+
+  main = "経験年数別の給与分布",
+  xlab = "経験年数",
+  ylab = "給与",
+
+  col = "skyblue",
+
+  ylim = c(0,1200)
+)
+
+grid()
+```
+```{r}
+group_salary <- pg2_clean %>%
+  group_by(`経験年数階級`) %>%
+  summarise(
+    平均給与 = mean(salary),
+    中央値 = median(salary),
+    最大給与 = max(salary),
+    最小給与 = min(salary),
+    データ数 = n(),
+    .groups = "drop"
+  )
+```
+```{r}
+group_salary$`経験年数階級` <- factor(
+  group_salary$`経験年数階級`,
+  levels = c(
+    "１～４年",
+    "５～９年",
+    "１０～１４年",
+    "１５年以上"
+  )
+)
+
+group_salary <- group_salary %>%
+  arrange(`経験年数階級`)
+```
+```{r}
+group_salary
+```
+```{r}
+ggplot(group_salary,
+       aes(x = `経験年数階級`,
+           y = 平均給与)) +
+  geom_col(fill = "steelblue") +
+  labs(
+    title = "経験年数別の平均給与",
+    x = "経験年数",
+    y = "平均給与"
+  ) +
+  theme_minimal()
+```
+```{r}
+group_salary2 <- pg2_clean %>%
+  group_by(`職種・性`, `経験年数階級`) %>%
+  summarise(
+    平均給与 = mean(salary),
+    .groups = "drop"
+  )
+```
+```{r}
+ggplot(group_salary2,
+       aes(x = `経験年数階級`,
+           y = 平均給与,
+           fill = `職種・性`)) +
+  geom_col(position = "dodge") +
+  labs(
+    title = "男女別・経験年数別平均給与",
+    x = "経験年数",
+    y = "平均給与",
+    fill = "職種・性"
+  ) +
+  theme_minimal()
+```
+
+
+
+
+
